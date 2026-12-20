@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Request email builder</title>
+<meta name="claude:search" content="A form for hub coordinators to write the standard request emails to the Audit and Quality teams: Ask To Update RTO for wrong phone, customer cancelled or SLA shipments (one reason or all three), plus uncovered zone. Pick the request, enter the hub and paste tracking numbers, then copy the ready recipients, subject and body into a new email. Plain, light and dark friendly layout with a form on the left and a live email preview on the right. Also called an email template generator.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: request form on the left (type list, hub, reasons, tracks), live email preview with copy actions on the right. One column on phones. */
+:root {
+  --bg: #F4F3F4;
+  --surface: #FFFFFF;
+  --ink: #1C1A1D;
+  --muted: #67626A;
+  --line: #DCD8DD;
+  --accent: #CF0F2A;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #FBE9EC;
+  --ok: #1B7443;
+  --warn: #9A5B00;
+  --warn-soft: #FBF0DC;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151316;
+    --surface: #1E1B20;
+    --ink: #F2EFF3;
+    --muted: #A29CA6;
+    --line: #363139;
+    --accent: #FF5068;
+    --accent-ink: #1A0408;
+    --accent-soft: #33161B;
+    --ok: #58C98A;
+    --warn: #E3A24A;
+    --warn-soft: #33260F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151316;
+  --surface: #1E1B20;
+  --ink: #F2EFF3;
+  --muted: #A29CA6;
+  --line: #363139;
+  --accent: #FF5068;
+  --accent-ink: #1A0408;
+  --accent-soft: #33161B;
+  --ok: #58C98A;
+  --warn: #E3A24A;
+  --warn-soft: #33260F;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 1.6rem; line-height: 1.2; font-weight: 600; margin: 0 0 6px; text-wrap: balance; }
+.lede { margin: 0 0 24px; color: var(--muted); max-width: 62ch; }
+
+.grid { display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 880px) {
+  .grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
+  .preview { position: sticky; top: 16px; }
+}
+
+.label, legend {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0;
+}
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+/* request type list */
+.types { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--line); }
+.type {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 10px 10px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.type input { accent-color: var(--accent); margin: 0; align-self: center; }
+.type .name { font-weight: 500; }
+.type .tag { color: var(--muted); font-size: 13px; }
+.type.on { background: var(--accent-soft); }
+.type.on .name { font-weight: 600; }
+.type:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.fields { display: grid; gap: 16px; margin-top: 22px; }
+.row2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 520px) { .row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.field { display: grid; gap: 6px; min-width: 0; }
+.groups { display: grid; gap: 16px; }
+.lrow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); cursor: pointer; font-size: 14px;
+}
+.chip input { accent-color: var(--accent); margin: 0; }
+.chip.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 500; }
+.chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="text"], input[type="date"], input[type="email"], select, textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 9px 10px;
+}
+textarea { resize: vertical; min-height: 140px; font-family: var(--mono); font-size: 14px; line-height: 1.55; }
+textarea.mid { min-height: 92px; }
+textarea.short { min-height: 64px; font-family: var(--sans); font-size: 16px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a.btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.hint { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hint.warn { color: var(--warn); }
+.countline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--muted); }
+.countline strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.pill { background: var(--warn-soft); color: var(--warn); border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 500; }
+.linkbtn { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+
+.home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
+.pick { text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 22px 20px; cursor: pointer; display: grid; gap: 8px; min-width: 0; transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
+.pick:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 24px -14px var(--accent); }
+.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pick .t { font-size: 18px; font-weight: 600; }
+.pick .d { color: var(--muted); font-size: 14px; }
+.pick .go { color: var(--accent); font-weight: 600; font-size: 14px; }
+.backbar { margin-top: 24px; }
+.back { font: inherit; font-size: 14px; font-weight: 500; color: var(--accent); background: none; border: 0; padding: 4px 0; cursor: pointer; }
+.back:hover { text-decoration: underline; }
+.guide { display: grid; gap: 28px; margin-top: 12px; max-width: 760px; }
+.guide h2 { font-size: 18px; margin: 0 0 10px; }
+.guide ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.guide li { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.guide li b { color: var(--accent); }
+@media (max-width: 560px) { .home { grid-template-columns: 1fr; } }
+.checks { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.check input { accent-color: var(--accent); margin-top: 3px; }
+
+/* preview */
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.meta { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 10px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.meta .k { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.meta .v { font-family: var(--mono); font-size: 13.5px; overflow-wrap: anywhere; }
+.body {
+  margin: 0;
+  padding: 16px;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 440px;
+  overflow: auto;
+}
+.ph { color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.btn {
+  font: inherit; font-size: 14px; font-weight: 500;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 9px 16px; border-radius: 6px; cursor: pointer; text-decoration: none;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn[disabled], .btn.off { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+.status { margin-top: 12px; font-size: 13px; min-height: 20px; color: var(--muted); }
+.status.ok { color: var(--ok); }
+.status.warn { color: var(--warn); }
+
+/* brand bar, footer, small copy buttons */
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.mark { width: 18px; height: 18px; border-radius: 4px; background: var(--accent); }
+.brand-name { font-weight: 600; letter-spacing: 0.02em; }
+.rule { display: block; height: 3px; width: 56px; background: var(--accent); border-radius: 2px; margin: 10px 0 14px; }
+.foot { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.foot .mark { width: 10px; height: 10px; border-radius: 2px; }
+.foot strong { color: var(--ink); font-weight: 600; }
+.mini { font: inherit; font-size: 12px; font-weight: 500; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; cursor: pointer; }
+.mini[disabled] { opacity: 0.4; cursor: not-allowed; }
+
+.intro { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes grow { from { width: 0; } to { width: 56px; } }
+  @keyframes turn { from { opacity: 0; transform: rotate(-90deg) scale(0.6); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  @keyframes tap { 50% { transform: scale(1.06); } }
+  @keyframes glow { from { background-color: var(--accent-soft); } to { background-color: transparent; } }
+  .btn, .type, .chip, .mini { transition: background-color 0.12s, border-color 0.12s, transform 0.12s; }
+  .btn:active { transform: scale(0.97); }
+  :root { --intro: 3.2s; }
+  .reveal { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--intro) + var(--i, 0) * 80ms); }
+  .mark { animation: turn 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--intro); }
+  .rule { animation: grow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--intro) + 0.25s); }
+  .type { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--intro) + 0.45s); }
+  .type:nth-child(2) { animation-delay: calc(var(--intro) + 0.52s); }
+  .type:nth-child(3) { animation-delay: calc(var(--intro) + 0.59s); }
+
+  /* opening screen: welcome, the word Quality, running dashes, then it lifts away */
+  @keyframes wipe { to { clip-path: inset(0 0 100% 0); visibility: hidden; } }
+  @keyframes hi { from { opacity: 0; letter-spacing: 0.55em; } to { opacity: 0.85; letter-spacing: 0.32em; } }
+  @keyframes letter { from { opacity: 0; transform: translateY(75%) skewY(8deg); } to { opacity: 1; transform: none; } }
+  @keyframes line { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes run-r { to { background-position-x: 52px; } }
+  @keyframes run-l { to { background-position-x: -52px; } }
+  @keyframes fadeup { from { opacity: 0; transform: translateY(8px); } to { opacity: 0.8; transform: none; } }
+  @keyframes neon { 0%,100% { text-shadow: 0 0 6px #ff3b4e, 0 0 18px #ff1f35, 0 0 42px #e00a22, 0 0 90px #b00018; } 50% { text-shadow: 0 0 3px #ff6a78, 0 0 10px #ff3b4e, 0 0 24px #e00a22, 0 0 48px #8a0013; } }
+  @keyframes flick { 0%,18%,22%,56%,60%,100% { opacity: 1; } 20%,58% { opacity: 0.55; } }
+  @keyframes breathe { 0%,100% { opacity: 0.55; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.08); } }
+  @keyframes sweep { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+  @keyframes bar { 0%,100% { box-shadow: 0 0 6px #ff1f35, 0 0 16px #e00a22; } 50% { box-shadow: 0 0 2px #ff1f35, 0 0 8px #e00a22; } }
+  .intro {
+    display: grid; grid-template-rows: 1fr auto;
+    position: fixed; inset: 0; z-index: 50; cursor: pointer; overflow: hidden;
+    background: #060508; color: #ff3347;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    animation: wipe 0.55s 3.1s cubic-bezier(0.7, 0, 0.3, 1) forwards;
+  }
+  .intro::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: min(130vw, 900px); aspect-ratio: 1;
+    margin: calc(min(130vw, 900px) / -2) 0 0 calc(min(130vw, 900px) / -2);
+    background: radial-gradient(closest-side, rgba(255, 31, 53, 0.34), rgba(160, 0, 20, 0.12) 55%, transparent 75%);
+    animation: breathe 2.4s ease-in-out infinite;
+  }
+  .intro::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 22%;
+    background: linear-gradient(90deg, transparent, rgba(255, 70, 90, 0.14), transparent);
+    animation: sweep 2.6s 0.6s ease-in-out infinite;
+  }
+  .intro.skip { animation: wipe 0.35s 0s ease-in forwards; }
+  .intro-core { position: relative; z-index: 1; align-self: center; justify-self: center; display: grid; gap: 18px; justify-items: center; width: min(100%, 600px); }
+  .intro-hi { font-size: clamp(1.1rem, 4.6vw, 1.7rem); font-weight: 500; text-transform: uppercase; color: #ff3b4e; animation: hi 1s 0.1s ease-out both, neon 2.2s 1s ease-in-out infinite; }
+  .intro-word { display: flex; font-size: clamp(3.2rem, 16vw, 7rem); font-weight: 600; line-height: 1; overflow: hidden; padding: 0.1em 0.12em; color: #ff2a3d; }
+  .intro-word span { display: inline-block; animation: letter 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both, neon 2.2s ease-in-out infinite; animation-delay: calc(0.5s + var(--d) * 90ms), calc(1.4s + var(--d) * 120ms); }
+  .intro-word span:nth-child(3) { animation-name: letter, neon, flick; animation-duration: 0.7s, 2.2s, 3s; animation-delay: calc(0.5s + var(--d) * 90ms), 1.4s, 1.8s; animation-iteration-count: 1, infinite, infinite; }
+  .dash {
+    width: 100%; height: 4px; border-radius: 2px; color: #ff2a3d;
+    background-image: repeating-linear-gradient(90deg, currentColor 0 16px, transparent 16px 26px);
+    background-size: 52px 100%; background-repeat: repeat-x;
+    filter: drop-shadow(0 0 6px #ff1f35) drop-shadow(0 0 14px #e00a22);
+    animation: line 0.8s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both, run-r 1.3s 0.2s linear infinite;
+  }
+  .dash.rev { animation: line 0.8s 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both, run-l 1.3s 0.35s linear infinite; }
+  .intro-sub { font-size: 14px; color: #ff8b97; animation: fadeup 0.6s 1.5s ease-out both; }
+  .intro-name { position: relative; z-index: 1; text-align: center; font-size: 14px; font-weight: 600; letter-spacing: 0.04em; color: #ff8b97; animation: fadeup 0.6s 1.8s ease-out both; text-shadow: 0 0 10px rgba(255, 31, 53, 0.6); }
+  .enter { animation: pop 0.3s ease both; }
+  .chip.on { animation: tap 0.22s ease; }
+  .pulse { animation: glow 0.9s ease-out; }
+}
+</style>
+
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="intro-core">
+    <span class="intro-hi">Welcome</span>
+    <span class="dash"></span>
+    <div class="intro-word"><span style="--d:0">Q</span><span style="--d:1">u</span><span style="--d:2">a</span><span style="--d:3">l</span><span style="--d:4">i</span><span style="--d:5">t</span><span style="--d:6">y</span></div>
+    <span class="dash rev"></span>
+    <span class="intro-sub">Request email builder</span>
+  </div>
+  <span class="intro-name">Yousef Fawzy</span>
+</div>
+
+<main class="wrap">
+  <header class="brand reveal" style="--i:0"><span class="mark" aria-hidden="true"></span><span class="brand-name">Quality Team</span></header>
+  <h1 class="reveal" style="--i:1">Request email builder</h1>
+  <span class="rule" aria-hidden="true"></span>
+  <p class="lede reveal" style="--i:2" id="lede">Choose what you need. Every branch sends the same subject, wording and recipients, so nothing gets lost in the inbox.</p>
+
+  <div class="home reveal" style="--i:3" id="view-home">
+    <button type="button" class="pick" id="go-build"><span class="t">Prepare the email</span><span class="d">Pick the request, your hub and paste the tracking numbers. The email is ready to copy.</span><span class="go">Start &rarr;</span></button>
+    <button type="button" class="pick" id="go-guide"><span class="t">Guidelines</span><span class="d">What to check before you send an RTO or uncovered zone request.</span><span class="go">Read &rarr;</span></button>
+  </div>
+
+  <div id="view-guide" hidden>
+    <div class="backbar"><button type="button" class="back" data-back>&larr; Back</button></div>
+    <div class="guide">
+      <section>
+        <h2>Ask To Update RTO</h2>
+        <ul>
+          <li><b>Wrong phone:</b> at least 48 hours must have passed on the shipment.</li>
+          <li><b>Customer cancelled:</b> the order must already show the cancellation inside the system.</li>
+          <li><b>SLA:</b> at least 8 days must have passed on the shipment.</li>
+          <li>Every shipment needs at least 1 attempt.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Ask To Confirm Uncovered Zone</h2>
+        <ul>
+          <li>You need the area manager&rsquo;s approval before you send the request.</li>
+          <li>If the shipment is for a consignee your own hub delivered to before, the system will not convert it to uncovered zone. Send those tracking numbers to the Quality team to handle.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <div id="view-build" hidden>
+  <div class="backbar"><button type="button" class="back" data-back>&larr; Back</button></div>
+  <div class="grid">
+    <section class="reveal" style="--i:3" aria-label="Request details">
+      <fieldset>
+        <legend>Request type</legend>
+        <div class="types" id="types"></div>
+      </fieldset>
+
+      <div class="fields">
+        <div class="row2">
+          <div class="field">
+            <label class="label" for="hub">Hub</label>
+            <select id="hub"><option value="">Choose your hub</option></select>
+          </div>
+          <div class="field">
+            <label class="label" for="date">Date</label>
+            <input type="date" id="date">
+          </div>
+        </div>
+
+        <div class="field" id="f-manager" hidden>
+          <label class="label" for="manager">Area manager</label>
+          <select id="manager"><option value="">Choose the area manager</option></select>
+        </div>
+
+        <div class="groups" id="f-groups" hidden>
+          <fieldset>
+            <legend>Reason</legend>
+            <div class="chips" id="reasons"></div>
+          </fieldset>
+          <div class="groups" id="g-fields"></div>
+        </div>
+
+        <div class="field" id="f-tracks">
+          <label class="label" for="tracks">Tracking numbers</label>
+          <textarea id="tracks" spellcheck="false" placeholder="Paste tracking numbers, one per line or separated by spaces or commas"></textarea>
+        </div>
+        <div class="countline" id="countline"></div>
+
+
+        <div class="field">
+          <label class="label" for="note">Extra note (optional)</label>
+          <textarea class="short" id="note" placeholder="Anything the team should know"></textarea>
+        </div>
+
+      </div>
+
+    </section>
+
+    <section class="preview reveal" style="--i:4" aria-label="Email preview">
+      <div class="sheet">
+        <div class="meta">
+          <span class="k">To</span><span class="v" id="p-to"></span><button type="button" class="mini" id="c-to" aria-label="Copy To addresses">Copy</button>
+          <span class="k">Cc</span><span class="v" id="p-cc"></span><button type="button" class="mini" id="c-cc" aria-label="Copy Cc addresses">Copy</button>
+          <span class="k">Subject</span><span class="v" id="p-subject"></span><button type="button" class="mini" id="c-subject" aria-label="Copy subject">Copy</button>
+        </div>
+        <pre class="body" id="p-body"></pre>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="copy-body">Copy body</button>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+    </section>
+  </div>
+  </div>
+
+  <footer class="foot reveal" style="--i:5"><span class="mark" aria-hidden="true"></span><strong>Yousef Fawzy</strong></footer>
+</main>
+
+<script>
+(function () {
+  var TO = ['audit-team@bosta.co', 'Quality@bosta.co'];
+  var CC_FIXED = ['ahmed.abdelnabi@bosta.co', 'rania.gomaa@bosta.co'];
+
+  /* Area managers shown in the Uncovered Zone email. The picked manager's name goes to Cc.
+     The EDSP and Delta names were cut off in the screenshot, so they are the visible part only. */
+  var AREA_MANAGERS = [
+    { area: 'Upper Egypt', name: 'Ahmed Ali Sayed Hussein', email: '' },
+    { area: 'Canal', name: 'Mohamed Gomaa', email: '' },
+    { area: 'EDSP', name: 'Ahmed Samir Abde Azizi', email: '' },
+    { area: 'Delta', name: 'Mohamed Kamel Selim', email: '' },
+    { area: 'Alexandria', name: 'Ahmed Abbas', email: '' },
+    { area: 'Cairo 2', name: 'Mohamed Hassan El Hmawy', email: '' },
+    { area: 'Cairo 3', name: 'Sherif Mohamed Ahmed', email: '' },
+    { area: 'Cairo 1', name: 'Ahmed Gwaed', email: '' },
+    { area: 'Giza 1', name: 'Hussein Mohamed', email: '' },
+    { area: 'Giza 2', name: 'Mostafa Essawy', email: '' }
+  ];
+
+  var TYPES = [
+    { id: 'rto', name: 'Ask To Update RTO', tag: 'Wrong phone, cancelled or SLA',
+      lead: 'I need to convert the below shipments to RTO.',
+      groups: [
+        { id: 'wrong-phone', label: 'Wrong phone' },
+        { id: 'cancel', label: 'Customer cancelled' },
+        { id: 'sla', label: 'SLA' }
+      ],
+      rules: [
+        { g: 'wrong-phone', text: 'Wrong phone: at least 48 hours have passed since the exception.' },
+        { g: 'cancel', text: 'Customer cancelled: proof of the cancellation is attached, with the tracking number visible.' },
+        { g: 'sla', text: 'SLA: each shipment has actually exceeded its SLA.' },
+        { text: 'Every shipment has at least 1 attempt.' }
+      ] },
+    { id: 'uncovered', name: 'Ask To Confirm Uncovered Zone', tag: '',
+      lead: 'Please confirm the below shipments as uncovered zone.',
+      manager: true,
+      rules: [{ text: 'Your hub has not delivered to this consignee before. The system rejects those.' }] }
+  ];
+  var HUBS = ['03DSP-Elsadat Hub', '3rd settelment', 'Al Waha hub', 'Alexandria Hub', 'Asher Hub', 'Assiut Hub', 'Aswan Hub', 'Banha Hub', 'Bani Mazar Hub', 'Behira Hub', 'Belbeis Hub', 'Beni Suef Hub', 'Dikernis Hub', 'Domiatta Hub', 'Downtown Hub', 'Edfo Hub', 'El Obour Hub', 'El Quseir Hub', 'ElAgamy Hub', 'ElMahala Hub', 'El-Mansoura Hub', 'El-Sharkia Hub', 'Faisal Hub', 'Faqous Hub', 'Fayoum Hub', 'Gesr Elsuez Hub', 'Hadayk El Ahram Hub', 'Hadayk October', 'Haram Hub', 'Hawamdya Hub', 'Heliopolis Hub', 'Helwan Hub', 'Huarghada Hub', 'Imbaba Hub', 'Ismailia Hub', 'Kafrelsheikh Hub', 'Katamya-New Hub', 'Khorshid Hub', 'Luxor Hub', 'Maadi Hub', 'Madinaty Hub', 'Mansoura-Talkha Hub', 'Marg Hub', 'Matrouh Hub', 'Minya Hub', 'Mohandseen Hub', 'Mokattam Hub', 'Monufia Hub', 'Nagaa Hammadi Hub', 'Nasr City Hub', 'New Cairo Hub', 'New Giza', 'New October Hub', 'New Valley Hub', 'October Hub', 'Port Said Hub', 'Qalyoub Hub', 'Qena Hub', 'Sharm EL Sheikh Hub', 'Sheraton Hub', 'Shobra Hub', 'Shorouk Hub', 'Smouha Hub', 'Sohag Hub', 'Suez Hub', 'Tanta Hub', 'Zahraa El Maadi Hub', 'Zahraa Nasr City Hub'];
+  var EXAMPLE = ['1000000001', '1000000002', '1000000003'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var typeId = 'rto';
+
+  function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function curType() { return TYPES.filter(function (t) { return t.id === typeId; })[0]; }
+  function plural(n) { return n + (n === 1 ? ' shipment' : ' shipments'); }
+
+  /* build the static lists */
+  var typesEl = $('types');
+  var groupIds = [];
+  var reasonIds = [];
+  TYPES.forEach(function (t) {
+    var l = document.createElement('label');
+    l.className = 'type';
+    l.innerHTML = '<input type="radio" name="type" value="' + t.id + '"><span class="name">' + t.name + '</span>' + (t.tag ? '<span class="tag">' + t.tag + '</span>' : '');
+    typesEl.appendChild(l);
+    (t.groups || []).forEach(function (g) {
+      var chip = document.createElement('label');
+      chip.className = 'chip';
+      chip.id = 'chip-' + g.id;
+      chip.innerHTML = '<input type="checkbox" id="r-' + g.id + '"><span>' + g.label + '</span>';
+      $('reasons').appendChild(chip);
+      reasonIds.push('r-' + g.id);
+
+      var f = document.createElement('div');
+      f.className = 'field enter';
+      f.id = 'gf-' + g.id;
+      f.hidden = true;
+      f.innerHTML = '<div class="lrow"><label class="label" for="g-' + g.id + '">' + g.label + ' tracking numbers</label><span class="hint" id="gc-' + g.id + '"></span></div>' +
+        '<textarea class="mid" id="g-' + g.id + '" spellcheck="false" placeholder="Paste tracking numbers"></textarea>';
+      $('g-fields').appendChild(f);
+      groupIds.push('g-' + g.id);
+    });
+  });
+  var allBtn = document.createElement('button');
+  allBtn.type = 'button';
+  allBtn.className = 'linkbtn';
+  allBtn.textContent = 'All three';
+  allBtn.addEventListener('click', function () { reasonIds.forEach(function (id) { $(id).checked = true; }); render(); });
+  $('reasons').appendChild(allBtn);
+
+  HUBS.forEach(function (h) {
+    var o = document.createElement('option');
+    o.value = h;
+    o.textContent = h;
+    $('hub').appendChild(o);
+  });
+  AREA_MANAGERS.forEach(function (m, i) {
+    var o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = m.area + ' - ' + m.name;
+    $('manager').appendChild(o);
+  });
+
+  /* initial values */
+  var d = new Date();
+  $('date').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  $('hub').value = load('reb-hub');
+  $('r-wrong-phone').checked = true;
+
+  function validMail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
+
+  /* read the tracking boxes of the current type, one list per box, no number twice */
+  function collect(t) {
+    var sources = t.groups
+      ? t.groups.filter(function (g) { return $('r-' + g.id).checked; }).map(function (g) { return { id: g.id, label: g.label, el: $('g-' + g.id) }; })
+      : [{ id: '', label: '', el: $('tracks') }];
+    var seen = {}, bad = [], dupes = 0, sets = [], all = [];
+    sources.forEach(function (s) {
+      var valid = [];
+      s.el.value.split(/[\s,;]+/).filter(Boolean).forEach(function (tok) {
+        var c = tok.replace(/^\D+|\D+$/g, '');
+        if (/^\d{7,10}$/.test(c)) {
+          if (seen[c]) { dupes++; } else { seen[c] = 1; valid.push(c); all.push(c); }
+        } else {
+          bad.push(tok);
+        }
+      });
+      sets.push({ id: s.id, label: s.label, valid: valid });
+    });
+    return { sets: sets, all: all, bad: bad, dupes: dupes };
+  }
+
+  function isExample(all) {
+    return all.length > 0 && all.every(function (v) { return EXAMPLE.indexOf(v) > -1; });
+  }
+
+  function currentManager() {
+    var v = $('manager').value;
+    return v === '' ? null : AREA_MANAGERS[Number(v)];
+  }
+
+  function ccList() {
+    var out = CC_FIXED.slice();
+    var hub = $('hub').value.trim();
+    if (hub) out.push(hub);
+    var am = curType().manager ? currentManager() : null;
+    if (am) out.push(am.name);
+    return out;
+  }
+
+  function build() {
+    var t = curType();
+    var hub = $('hub').value.trim();
+    var p = collect(t);
+    var dateParts = $('date').value.split('-');
+    var dateStr = dateParts.length === 3 ? dateParts.reverse().join('-') : '';
+    var subject = t.name + ' | ' + (dateStr || '[Date]');
+
+    var lines = ['Dear Team,', '', t.lead];
+    if (!t.manager) lines.push('Hub: ' + (hub || '[Hub]'));
+    var am = t.manager ? currentManager() : null;
+    var n = p.all.length;
+    if (t.groups) {
+      p.sets.forEach(function (s) {
+        if (!s.valid.length) return;
+        lines.push('', 'Reason: ' + s.label + ' (' + s.valid.length + ')');
+        s.valid.forEach(function (v) { lines.push(v); });
+      });
+      if (!n) lines.push('', '[Reason and tracking numbers]');
+    } else {
+      lines.push('', plural(n) + ':');
+      if (n) { p.all.forEach(function (v) { lines.push(v); }); } else { lines.push('[Tracking numbers]'); }
+    }
+    var note = $('note').value.trim();
+    if (note) lines.push('', note);
+
+    var missing = [];
+    if (!hub) missing.push('the hub');
+    if (t.manager && !am) missing.push('the area manager');
+    if (t.groups && !p.sets.length) missing.push('a reason');
+    else if (!n) missing.push('tracking numbers');
+    return { subject: subject, body: lines.join('\n'), parsed: p, missing: missing, example: isExample(p.all), n: n };
+  }
+
+  var last = null;
+
+  function render() {
+    var t = curType();
+    /* type list state */
+    Array.prototype.forEach.call(typesEl.children, function (l) {
+      var r = l.querySelector('input');
+      r.checked = r.value === typeId;
+      l.classList.toggle('on', r.checked);
+    });
+    $('f-manager').hidden = !t.manager;
+    $('f-tracks').hidden = !!t.groups;
+    $('f-groups').hidden = !t.groups;
+    TYPES.forEach(function (x) {
+      (x.groups || []).forEach(function (g) {
+        var on = $('r-' + g.id).checked;
+        $('chip-' + g.id).classList.toggle('on', on);
+        $('gf-' + g.id).hidden = !on;
+      });
+    });
+
+    var b = build();
+    last = b;
+    var cc = ccList();
+    $('p-to').textContent = TO.join(', ');
+    $('p-cc').textContent = cc.join(', ');
+    $('p-subject').textContent = b.subject;
+    var bodyEl = $('p-body');
+    bodyEl.innerHTML = '';
+    b.body.split('\n').forEach(function (line, i, arr) {
+      var s = document.createElement('span');
+      if (/^\[.*\]$/.test(line)) s.className = 'ph';
+      s.textContent = line + (i < arr.length - 1 ? '\n' : '');
+      bodyEl.appendChild(s);
+    });
+
+    /* counts under the tracking boxes */
+    if (t.groups) {
+      b.parsed.sets.forEach(function (s) { $('gc-' + s.id).textContent = plural(s.valid.length); });
+    }
+    var c = $('countline');
+    c.innerHTML = '';
+    var strong = document.createElement('span');
+    strong.innerHTML = '<strong>' + b.n + '</strong> ' + (b.n === 1 ? 'shipment' : 'shipments') + (t.groups ? ' in total' : '');
+    c.appendChild(strong);
+    if (b.example) {
+      var pill = document.createElement('span');
+      pill.className = 'pill';
+      pill.textContent = 'Example numbers';
+      c.appendChild(pill);
+    }
+    if (b.parsed.dupes) {
+      var dp = document.createElement('span');
+      dp.textContent = b.parsed.dupes + ' duplicate' + (b.parsed.dupes === 1 ? '' : 's') + ' removed';
+      c.appendChild(dp);
+    }
+    if (b.parsed.bad.length) {
+      var bd = document.createElement('span');
+      bd.className = 'hint warn';
+      bd.textContent = b.parsed.bad.length + ' ignored (tracking numbers have 7 to 10 digits): ' + b.parsed.bad.slice(0, 3).join(', ') + (b.parsed.bad.length > 3 ? '...' : '');
+      c.appendChild(bd);
+    }
+    var clr = document.createElement('button');
+    clr.type = 'button';
+    clr.className = 'linkbtn';
+    clr.textContent = t.groups ? 'Clear all' : 'Clear';
+    clr.addEventListener('click', function () {
+      if (t.groups) { groupIds.forEach(function (id) { $(id).value = ''; }); }
+      else { $('tracks').value = ''; $('tracks').focus(); }
+      render();
+    });
+    c.appendChild(clr);
+
+    /* actions */
+    var ready = !b.missing.length && !b.example;
+    $('copy-body').disabled = false;
+    ['c-to', 'c-cc', 'c-subject'].forEach(function (id) { $(id).disabled = false; });
+
+    var st = $('status');
+    if (b.example) { st.className = 'status warn'; st.textContent = 'Example numbers are loaded. Clear them and paste your own to continue.'; }
+    else if (b.missing.length) { st.className = 'status warn'; st.textContent = 'Still missing: ' + b.missing.join(', ') + '. You can copy anyway.'; }
+    else { st.className = 'status ok'; st.textContent = 'Ready to send.'; }
+  }
+
+  function flash(msg) {
+    var st = $('status');
+    st.className = 'status ok';
+    st.textContent = msg;
+    setTimeout(render, 1800);
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copy(text, label) {
+    function done(ok) {
+      if (ok) { flash(label + ' copied.'); }
+      else { var st = $('status'); st.className = 'status warn'; st.textContent = 'Copy was blocked. Select the text in the preview and copy it by hand.'; }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+    } else {
+      done(fallbackCopy(text));
+    }
+  }
+
+  $('copy-body').addEventListener('click', function () { if (last) copy(last.body, 'Body'); });
+  $('c-subject').addEventListener('click', function () { if (last) copy(last.subject, 'Subject'); });
+  $('c-to').addEventListener('click', function () { copy(TO.join(', '), 'To addresses'); });
+  $('c-cc').addEventListener('click', function () { copy(ccList().join(', '), 'Cc addresses'); });
+
+  /* a short highlight on the preview when the request or reasons change */
+  function pulse() {
+    ['p-subject', 'p-body'].forEach(function (id) {
+      var el = $(id);
+      el.classList.remove('pulse');
+      void el.offsetWidth;
+      el.classList.add('pulse');
+    });
+  }
+
+  typesEl.addEventListener('change', function (e) {
+    if (e.target && e.target.name === 'type') { typeId = e.target.value; render(); pulse(); }
+  });
+  reasonIds.forEach(function (id) { $(id).addEventListener('change', function () { render(); pulse(); }); });
+  ['hub', 'manager', 'date', 'tracks', 'note'].concat(groupIds).forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      if (id === 'hub') save('reb-hub', $('hub').value);
+      render();
+    });
+  });
+
+  /* opening screen: tap to skip, and it is removed after a few seconds either way */
+  var intro = $('intro');
+  if (intro) {
+    intro.addEventListener('click', function () {
+      intro.classList.add('skip');
+      document.documentElement.style.setProperty('--intro', '0s');
+    });
+    setTimeout(function () { document.documentElement.style.setProperty('--intro', '0s'); }, 3800);
+    setTimeout(function () { if (intro.parentNode) intro.parentNode.removeChild(intro); }, 4900);
+  }
+
+  /* three views: home, build, guide (kept in the URL hash) */
+  var views = { home: $('view-home'), build: $('view-build'), guide: $('view-guide') };
+  function show(name) {
+    if (!views[name]) name = 'home';
+    Object.keys(views).forEach(function (k) { views[k].hidden = k !== name; });
+    $('lede').hidden = name !== 'home';
+    try { if (location.hash.replace('#', '') !== (name === 'home' ? '' : name)) location.hash = name === 'home' ? '' : name; } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+  $('go-build').addEventListener('click', function () { show('build'); });
+  $('go-guide').addEventListener('click', function () { show('guide'); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) { b.addEventListener('click', function () { show('home'); }); });
+  window.addEventListener('hashchange', function () { show(location.hash.replace('#', '') || 'home'); });
+  show(location.hash.replace('#', '') || 'home');
+
+  render();
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
